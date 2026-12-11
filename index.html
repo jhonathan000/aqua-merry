@@ -837,12 +837,12 @@
     }
   </style>
   <!-- Google Ads tag -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-2444630497"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18622827677"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'AW-2444630497');
+    gtag('config', 'AW-18622827677');
   </script>
 </head>
 <body>
@@ -1395,7 +1395,7 @@
       const city = document.querySelector('input[placeholder="Curitiba, PR"]').value;
       const msg = document.querySelector('textarea').value;
       const text = `Olá! 🎨\n\nMeu nome é ${name||'(não informado)'}.\nEvento: ${type||'(não informado)'}\nData: ${date||'(não informado)'}\nCidade: ${city||'(não informado)'}\n\nMensagem: ${msg||'(sem mensagem)'}\n\nContato: ${phone||'(não informado)'}`;
-      window.open(`https://wa.me/5541999405971?text=${encodeURIComponent(text)}`, '_blank');
+      if(typeof gtag==='function')gtag('event','conversion',{'send_to':'AW-18622827677/joKnCMvU9ccdEJ2Zh7BF','value':1.0,'currency':'BRL'});window.open(`https://wa.me/5541999405971?text=${encodeURIComponent(text)}`, '_blank');
     }
   </script>
 </body>
