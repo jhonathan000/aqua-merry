@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Teste Telegram | Aqua Merry</title>
+  <style>
+    :root{color-scheme:light;--ink:#283331;--muted:#69736e;--green:#314a40;--gold:#b18b54;--line:#e5e4dc;--paper:#fbfaf6}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(140deg,#f5f3ec,#eef2ee);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
+    main{width:min(100%,520px);background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:36px;box-shadow:0 18px 50px #28333114}
+    .brand{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:700;margin:0 0 22px}h1{font-family:Georgia,serif;font-size:32px;font-weight:500;margin:0 0 12px}p{color:var(--muted);line-height:1.6;margin:0 0 20px}.notice{padding:14px 16px;border-left:3px solid var(--gold);background:#f4f0e7;border-radius:4px;font-size:14px;margin:22px 0}
+    label{display:block;font-size:14px;font-weight:700;margin:22px 0 8px}input{width:100%;padding:13px 14px;border:1px solid #cbcfc8;border-radius:8px;font-size:16px;background:white;color:var(--ink)}input:focus{outline:2px solid #b18b5470;border-color:var(--gold)}button{width:100%;margin-top:14px;border:0;border-radius:8px;padding:14px;background:var(--green);color:white;font-weight:700;font-size:15px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}#status{min-height:24px;margin-top:16px;font-size:14px}#status.error{color:#a33b32}#status.ok{color:#276148}.links{margin-top:22px;border-top:1px solid var(--line);padding-top:18px;font-size:13px}.links a{color:var(--green)}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">Aqua Merry</p>
+    <h1>Teste de notificações</h1>
+    <p>Envie uma mensagem de confirmação para o chat configurado no Telegram. Este teste não cria nem altera registros de leads.</p>
+    <div class="notice">Antes, configure na Vercel as variáveis <strong>TELEGRAM_BOT_TOKEN</strong>, <strong>TELEGRAM_CHAT_ID</strong> e <strong>LEADS_ADMIN_TOKEN</strong> para Production. O campo abaixo pede somente o token administrativo, nunca o token do bot.</div>
+    <form id="test-form">
+      <label for="admin-token">Token administrativo do painel</label>
+      <input id="admin-token" name="admin-token" type="password" autocomplete="off" required>
+      <button id="send-button" type="submit">Enviar mensagem de teste</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="links"><a href="/leads-admin.html">Abrir painel de leads</a></div>
+  </main>
+  <script>
+    const form = document.getElementById('test-form');
+    const input = document.getElementById('admin-token');
+    const button = document.getElementById('send-button');
+    const status = document.getElementById('status');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const token = input.value;
+      button.disabled = true;
+      status.className = '';
+      status.textContent = 'Enviando…';
+      try {
+        const response = await fetch('/api/telegram-test', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Falha ao enviar o teste.');
+        status.className = 'ok';
+        status.textContent = result.message;
+      } catch (error) {
+        status.className = 'error';
+        status.textContent = error.message || 'Não foi possível enviar o teste.';
+      } finally {
+        input.value = '';
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
