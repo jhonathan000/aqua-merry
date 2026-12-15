@@ -11,44 +11,30 @@ const allowed = {
   budget: ['R$ 3.000 a R$ 6.000','R$ 6.000 a R$ 10.000','Acima de R$ 10.000','Ainda estou definindo']
 };
 const clean = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
-async function sendJson(url, headers, payload) {
+async function notifyLead(lead, id) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) { console.info('lead_telegram_skipped_not_configured'); return; }
+  const text = [
+    'Novo lead Aqua Merry', '', 'Nome: ' + lead.name, 'WhatsApp: ' + lead.phone,
+    'Evento: ' + lead.eventType, 'Data/período: ' + lead.eventDate, 'Local: ' + lead.city,
+    'Convidados: ' + lead.guests, 'Interesse: ' + lead.interest, 'Investimento: ' + lead.budget,
+    lead.notes ? 'Observações: ' + lead.notes : '',
+    'Origem: ' + (lead.utmSource || 'direto') + (lead.utmCampaign ? ' / ' + lead.utmCampaign : ''),
+    'ID: ' + id, '', 'Painel: https://www.aquamerry.com.br/leads-admin.html'
+  ].filter(Boolean).join(String.fromCharCode(10));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
-    return await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), signal: controller.signal });
+    const response = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }), signal: controller.signal
+    });
+    if (!response.ok) console.error('lead_telegram_failed', 'provider_http_' + response.status);
+    else console.info('lead_telegram_sent');
+  } catch (error) {
+    console.error('lead_telegram_failed', error?.name || 'network_error');
   } finally { clearTimeout(timer); }
-}
-async function notifyLead(lead, id) {
-  const tasks = [];
-  if (process.env.RESEND_API_KEY && process.env.LEAD_NOTIFICATION_EMAIL && process.env.LEAD_NOTIFICATION_FROM) {
-    const text = [
-      'Novo lead recebido pela Aqua Merry', '',
-      'Nome: ' + lead.name, 'WhatsApp: ' + lead.phone,
-      'Evento: ' + lead.eventType, 'Data/período: ' + lead.eventDate,
-      'Local: ' + lead.city, 'Convidados: ' + lead.guests,
-      'Interesse: ' + lead.interest, 'Investimento: ' + lead.budget,
-      lead.notes ? 'Observações: ' + lead.notes : '',
-      'Origem: ' + (lead.utmSource || 'direto') + (lead.utmCampaign ? ' / ' + lead.utmCampaign : ''),
-      'ID do lead: ' + id, '', 'Abrir painel: https://www.aquamerry.com.br/leads-admin.html'
-    ].filter(Boolean).join('\n');
-    tasks.push(sendJson('https://api.resend.com/emails', {
-      Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json'
-    }, { from: process.env.LEAD_NOTIFICATION_FROM, to: [process.env.LEAD_NOTIFICATION_EMAIL], subject: 'Novo lead Aqua Merry — ' + lead.name, text }));
-  }
-  if (process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_NOTIFICATION_TO && process.env.WHATSAPP_TEMPLATE_NAME) {
-    const version = process.env.WHATSAPP_API_VERSION || 'v22.0';
-    const params = [lead.name, lead.phone, lead.eventType, lead.eventDate, lead.city, lead.budget].map(text => ({ type: 'text', text: String(text || '-') }));
-    tasks.push(sendJson('https://graph.facebook.com/' + version + '/' + encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID) + '/messages', {
-      Authorization: 'Bearer ' + process.env.WHATSAPP_ACCESS_TOKEN, 'Content-Type': 'application/json'
-    }, { messaging_product: 'whatsapp', to: process.env.WHATSAPP_NOTIFICATION_TO.replace(/\D/g, ''), type: 'template', template: { name: process.env.WHATSAPP_TEMPLATE_NAME, language: { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'pt_BR' }, components: [{ type: 'body', parameters: params }] } }));
-  }
-  if (!tasks.length) { console.info('lead_notification_skipped_no_provider'); return; }
-  const results = await Promise.allSettled(tasks);
-  results.forEach(async (result) => {
-    if (result.status === 'rejected') { console.error('lead_notification_failed', result.reason?.name || 'network_error'); return; }
-    if (!result.value.ok) console.error('lead_notification_failed', 'provider_http_' + result.value.status);
-    else console.info('lead_notification_sent');
-  });
 }
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control','no-store');
@@ -72,5 +58,8 @@ module.exports = async (req, res) => {
     const id = String(result.rows[0].id);
     await notifyLead(lead, id);
     return res.status(201).json({ok:true,id});
-  } catch (error) { console.error('lead_save_failed', error.code || error.message); return res.status(500).json({error:'Não foi possível registrar agora. Tente novamente em instantes.'}); }
+  } catch (error) {
+    console.error('lead_save_failed', error.code || error.message);
+    return res.status(500).json({error:'Não foi possível registrar agora. Tente novamente em instantes.'});
+  }
 };
